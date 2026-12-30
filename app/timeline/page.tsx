@@ -1,61 +1,53 @@
-import fs from 'fs';
-import path from 'path';
-import matter from 'gray-matter';
+import { siteConfig } from '../../siteConfig';
 import Navbar from '../../components/Navbar';
 import PageTransition from '../../components/PageTransition';
-import { siteConfig } from '../../siteConfig';
 import TimelineClient from '../../components/TimelineClient';
 // 🌟 1. 引入 ToastProvider 喵！
 import { ToastProvider } from '../../components/ToastProvider';
+import { fetchBiliDynamicLatest, fetchBiliVideos, type BiliVideo } from '../../lib/bilibili';
+import videoSnapshot from '../../data/bilibiliVideos.json';
+
+// B 站投稿更新较频繁，归档页每 30 分钟重新生成一次
+export const revalidate = 1800;
 
 export const metadata = {
   title: "归档与探索 | " + siteConfig.title,
 };
 
-export default function Timeline() {
-  const postsDirectory = path.join(process.cwd(), 'posts');
-  let posts: any[] = [];
-  let tagCounts: Record<string, number> = {};
+const PAGE_SIZE = 30;
+
+/**
+ * 获取蓝前蓝前在 B 站的最新投稿：
+ * 1) 优先用投稿列表接口（一次 30 条）
+ * 2) 被风控时改用空间动态流第一页（12 条视频）
+ * 3) 都失败时回退到本地快照 data/bilibiliVideos.json
+ */
+async function loadVideos(): Promise<{ items: BiliVideo[]; total: number }> {
+  const fallback = videoSnapshot as unknown as { items: BiliVideo[]; total: number };
 
   try {
-    if (fs.existsSync(postsDirectory)) {
-      const fileNames = fs.readdirSync(postsDirectory).filter(f => f.endsWith('.md'));
-
-      fileNames.forEach(fileName => {
-        const slug = fileName.replace(/\.md$/, '');
-        const fullPath = path.join(postsDirectory, fileName);
-
-        const fileContents = fs.readFileSync(fullPath, 'utf8');
-        const { data } = matter(fileContents);
-
-        const postTags = data.tags && Array.isArray(data.tags) ? data.tags : ['未分类'];
-
-        postTags.forEach(tag => {
-          tagCounts[tag] = (tagCounts[tag] || 0) + 1;
-        });
-
-        posts.push({
-          slug,
-          title: data.title || '无标题',
-          date: data.date || '1970-01-01',
-          description: data.description || '',
-          tags: postTags,
-          cover: data.cover || siteConfig.defaultPostCover,
-        });
-      });
-
-      posts.sort((a, b) => {
-        const dateDiff = new Date(b.date).getTime() - new Date(a.date).getTime();
-        return dateDiff !== 0 ? dateDiff : b.slug.localeCompare(a.slug);
-      });
+    const first = await fetchBiliVideos(1, PAGE_SIZE);
+    if (first.items.length) {
+      return { items: first.items, total: first.total || first.items.length };
     }
-  } catch(e) {
-    console.error("读取文章列表失败", e);
+  } catch (error) {
+    console.error('读取 B 站投稿列表失败，尝试动态流:', error);
   }
 
-  const tagsArray = Object.keys(tagCounts)
-    .map(name => ({ name, count: tagCounts[name] }))
-    .sort((a, b) => b.count - a.count);
+  try {
+    const latest = await fetchBiliDynamicLatest();
+    if (latest.items.length) {
+      return { items: latest.items, total: Math.max(fallback.total || 0, latest.items.length) };
+    }
+  } catch (error) {
+    console.error('读取 B 站动态流失败，改用本地快照:', error);
+  }
+
+  return { items: fallback.items, total: fallback.total || fallback.items.length };
+}
+
+export default async function Timeline() {
+  const { items, total } = await loadVideos();
 
   return (
     // 🌟 2. 在最外层用 ToastProvider 包裹整个页面
@@ -63,7 +55,7 @@ export default function Timeline() {
       <div className="min-h-screen relative pb-32">
         <Navbar />
         <PageTransition>
-          <TimelineClient posts={posts} tags={tagsArray} />
+          <TimelineClient posts={items} total={total} />
         </PageTransition>
       </div>
     </ToastProvider>

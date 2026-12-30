@@ -3,14 +3,21 @@
 import { useState, useMemo, useRef, useEffect } from 'react';
 import TimelineNode from './TimelineNode';
 import { motion, AnimatePresence } from 'framer-motion';
-import { Search, Sparkles, LayoutGrid, ListTree, Calendar, Hash, ArrowUp } from 'lucide-react';
+import { Search, Sparkles, LayoutGrid, ListTree, Calendar, ArrowUp, Loader2 } from 'lucide-react';
 import Link from 'next/link';
 
-export default function TimelineClient({ posts: initialPosts, tags }: { posts: any[], tags: { name: string, count: number }[] }) {
-  const [posts, setPosts] = useState(initialPosts);
+const BILI_SPACE_URL = 'https://space.bilibili.com/26852186/video';
+const PAGE_SIZE = 30;
+
+export default function TimelineClient({ posts: initialPosts, total = 0 }: { posts: any[], total?: number }) {
+  const [posts, setPosts] = useState<any[]>(initialPosts);
   const [selectedTag, setSelectedTag] = useState<string>('All');
   const [searchQuery, setSearchQuery] = useState("");
   const [isDropdownOpen, setIsDropdownOpen] = useState(false);
+  const [nextPage, setNextPage] = useState(() => Math.floor(initialPosts.length / PAGE_SIZE) + 1);
+  const [totalCount, setTotalCount] = useState(() => total || initialPosts.length);
+  const [loadingMore, setLoadingMore] = useState(false);
+  const [loadError, setLoadError] = useState("");
 
   // 🌟 默认视图模式 ('timeline' | 'card')
   const [viewMode, setViewMode] = useState<'timeline' | 'card'>('timeline');
@@ -53,6 +60,18 @@ export default function TimelineClient({ posts: initialPosts, tags }: { posts: a
     );
   }, [posts, searchQuery]);
 
+  const tags = useMemo(() => {
+    const counts: Record<string, number> = {};
+    posts.forEach(post => {
+      (post.tags || []).forEach((tag: string) => {
+        counts[tag] = (counts[tag] || 0) + 1;
+      });
+    });
+    return Object.keys(counts)
+      .map(name => ({ name, count: counts[name] }))
+      .sort((a, b) => b.name.localeCompare(a.name));
+  }, [posts]);
+
   const timelinePosts = useMemo(() => {
     return posts.filter(post => {
       return selectedTag === 'All' || post.tags?.includes(selectedTag);
@@ -75,13 +94,50 @@ export default function TimelineClient({ posts: initialPosts, tags }: { posts: a
     }
   };
 
+  const loadMore = async () => {
+    if (loadingMore) return;
+    setLoadingMore(true);
+    setLoadError("");
+    try {
+      const res = await fetch(`/api/bilibili/videos?pn=${nextPage}`, { cache: 'no-store' });
+      const data = await res.json();
+      if (!res.ok || !Array.isArray(data.items)) {
+        throw new Error(data?.error || '加载失败');
+      }
+      const incoming: any[] = data.items;
+      setPosts(prev => {
+        const seen = new Set(prev.map(p => p.slug));
+        return [...prev, ...incoming.filter(v => !seen.has(v.slug))];
+      });
+      if (typeof data.total === 'number' && data.total > 0) setTotalCount(data.total);
+      setNextPage(p => p + 1);
+    } catch (error) {
+      setLoadError("B 站暂时限制了翻页请求，稍后再点一次试试，或");
+    } finally {
+      setLoadingMore(false);
+    }
+  };
+
+  const hasMore = posts.length < totalCount;
+
   return (
     <div className="w-full max-w-5xl mx-auto mt-28 px-4 sm:px-10 relative z-10">
 
       <div className="text-center mb-12 relative z-20">
         <h1 className="text-5xl font-black text-slate-900 dark:text-white tracking-tighter mb-4">归档与探索</h1>
-        <p className="text-slate-500 dark:text-slate-400 font-medium flex items-center justify-center gap-2 italic">
-          <Sparkles size={16} className="text-indigo-500" /> 总计 {posts.length} 篇研究记录
+        <p className="text-slate-500 dark:text-slate-400 font-medium flex flex-wrap items-center justify-center gap-x-2 gap-y-1 italic">
+          <Sparkles size={16} className="text-indigo-500" />
+          <span>
+            已收录 {posts.length} / 共 {totalCount} 个视频 · 来自 B 站
+            <a
+              href={BILI_SPACE_URL}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="ml-1 text-indigo-500 hover:text-indigo-400 not-italic font-bold hover:underline"
+            >
+              @蓝前蓝前
+            </a>
+          </span>
         </p>
       </div>
 
@@ -90,7 +146,7 @@ export default function TimelineClient({ posts: initialPosts, tags }: { posts: a
         <div className="relative w-full max-w-lg group" ref={searchContainerRef}>
           <input
             type="text"
-            placeholder="搜寻被封存的知识..."
+            placeholder="搜索蓝前的视频..."
             value={searchQuery}
             onChange={(e) => {
               setSearchQuery(e.target.value);
@@ -114,8 +170,10 @@ export default function TimelineClient({ posts: initialPosts, tags }: { posts: a
                   <div className="flex flex-col py-2">
                     {searchResults.map((post) => (
                       <Link
-                        href={`/posts/${post.slug}`}
+                        href={post.url || `/posts/${post.slug}`}
                         key={post.slug}
+                        target={post.url ? '_blank' : undefined}
+                        rel={post.url ? 'noopener noreferrer' : undefined}
                         onClick={() => setIsDropdownOpen(false)}
                         className="px-6 py-4 hover:bg-indigo-50 dark:hover:bg-indigo-500/10 transition-colors group border-b border-slate-100/50 dark:border-slate-800/50 last:border-0 flex flex-col gap-1.5"
                       >
@@ -146,7 +204,7 @@ export default function TimelineClient({ posts: initialPosts, tags }: { posts: a
         <div className="w-full flex flex-col md:flex-row justify-between items-center gap-6 bg-white/30 dark:bg-slate-800/30 backdrop-blur-md p-4 rounded-3xl border border-white/20 dark:border-white/5">
           <div className="flex flex-wrap justify-center md:justify-start gap-2 flex-1">
             <button onClick={() => setSelectedTag('All')} className={`px-4 py-2 rounded-xl text-xs font-bold transition-all duration-300 ${selectedTag === 'All' ? 'bg-indigo-500 text-white shadow-md' : 'bg-white/50 dark:bg-slate-700/50 text-slate-600 dark:text-slate-400 hover:bg-white'}`}>
-              全部档案
+              全部视频
             </button>
             {tags.map(tag => (
               <button key={tag.name} onClick={() => setSelectedTag(tag.name)} className={`px-4 py-2 rounded-xl text-xs font-bold transition-all duration-300 ${selectedTag === tag.name ? 'bg-indigo-500 text-white shadow-md' : 'bg-white/50 dark:bg-slate-700/50 text-slate-600 dark:text-slate-400 hover:bg-white'}`}>
@@ -197,13 +255,27 @@ export default function TimelineClient({ posts: initialPosts, tags }: { posts: a
               {/* 🌟 核心魔法 3：强制手机端 grid-cols-2 双列显示，减小 gap */}
               <div className="grid grid-cols-2 lg:grid-cols-3 gap-3 md:gap-6 pt-4 pb-10">
                 {timelinePosts.map((post, idx) => (
-                  <motion.div key={post.slug} initial={{ opacity: 0, scale: 0.9 }} animate={{ opacity: 1, scale: 1 }} transition={{ duration: 0.3, delay: idx * 0.05 }}>
+                  <motion.div
+                    key={post.slug}
+                    initial={{ opacity: 0, scale: 0.9 }}
+                    animate={{ opacity: 1, scale: 1 }}
+                    transition={{ duration: 0.3, delay: Math.min(idx, 12) * 0.05 }}
+                  >
                     <div className="bg-white/60 dark:bg-slate-800/70 backdrop-blur-xl border border-white/50 dark:border-slate-700/50 rounded-2xl md:rounded-3xl overflow-hidden shadow-lg flex flex-col h-full group relative hover:-translate-y-1 transition-transform duration-300">
 
-                      <Link href={`/posts/${post.slug}`} className="block flex-1 flex flex-col cursor-pointer">
+                      <Link
+                        href={post.url || `/posts/${post.slug}`}
+                        target={post.url ? '_blank' : undefined}
+                        rel={post.url ? 'noopener noreferrer' : undefined}
+                        className="block flex-1 flex flex-col cursor-pointer"
+                      >
                         {/* 🌟 图片高度自适应：手机变矮，电脑变高 */}
-                        <div className="relative h-28 sm:h-36 md:h-40 overflow-hidden">
-                          <img src={post.cover} alt={post.title} className="w-full h-full object-cover transition-transform duration-700 group-hover:scale-110" />
+                        <div className="relative h-28 sm:h-36 md:h-40 overflow-hidden bg-slate-200/60 dark:bg-slate-700/60">
+                          {post.cover ? (
+                            <img src={post.cover} alt={post.title} referrerPolicy="no-referrer" loading="lazy" className="w-full h-full object-cover transition-transform duration-700 group-hover:scale-110" />
+                          ) : (
+                            <div className="w-full h-full flex items-center justify-center text-slate-400 text-xs font-bold">蓝前蓝前</div>
+                          )}
                           <div className="absolute inset-0 bg-gradient-to-t from-black/60 to-transparent"></div>
                           {/* 🌟 日期标签微缩 */}
                           <span className="absolute bottom-2 left-2 md:bottom-3 md:left-4 text-white/90 text-[9px] md:text-xs font-mono font-bold bg-black/40 backdrop-blur-sm px-1.5 py-0.5 md:px-2 md:py-1 rounded flex items-center gap-1">
@@ -281,6 +353,29 @@ export default function TimelineClient({ posts: initialPosts, tags }: { posts: a
         )}
 
       </AnimatePresence>
+
+      {/* 加载更多（B 站投稿共 1000+，按需分页加载） */}
+      {hasMore && (
+        <div className="flex flex-col items-center gap-2 mt-10 relative z-10">
+          <button
+            onClick={loadMore}
+            disabled={loadingMore}
+            className="inline-flex items-center gap-2 px-6 py-3 rounded-2xl bg-indigo-500 hover:bg-indigo-600 disabled:opacity-60 disabled:cursor-not-allowed text-white text-sm font-bold shadow-lg shadow-indigo-500/30 transition-all"
+          >
+            {loadingMore && <Loader2 size={16} className="animate-spin" />}
+            {loadingMore ? '正在连接 B 站...' : `加载更多视频（已显示 ${posts.length} / ${totalCount}）`}
+          </button>
+          {loadError && (
+            <p className="text-xs text-rose-500 font-medium text-center">
+              {loadError}
+              <a href={BILI_SPACE_URL} target="_blank" rel="noopener noreferrer" className="ml-1 underline hover:text-indigo-500">
+                去 B 站空间查看全部投稿
+              </a>
+            </p>
+          )}
+        </div>
+      )}
+
     </div>
   );
 }

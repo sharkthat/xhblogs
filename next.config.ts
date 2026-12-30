@@ -2,7 +2,7 @@ import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
   // 允许同一局域网内的设备（如手机）访问本地开发服务器
-  allowedDevOrigins: ['192.168.1.2'],
+  allowedDevOrigins: ['127.0.0.1', 'localhost', '192.168.1.2'],
   // 🚨 核心修改 1：关掉纯静态导出，让 Vercel 帮你把 API 跑起来！
   // output: 'export',
 

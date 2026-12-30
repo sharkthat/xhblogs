@@ -11,8 +11,8 @@ import ClickEffect from "../components/ClickEffect";
 import BackgroundSlider from "../components/BackgroundSlider";
 import GlobalToolbox from "../components/GlobalToolbox";
 import SplashScreen from "../components/SplashScreen";
-import CyberCat from '../components/CyberCat';
 import BigFishPet from '../components/BigFishPet';
+import LanqianPet from '../components/LanqianPet';
 import petSelection from '../data/petSelection.json';
 import DanmakuBackground from '../components/DanmakuBackground';
 
@@ -130,11 +130,7 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
             `}} />
           </MusicProvider>
 
-          {petSelection.activePet === 'big-fish' ? <BigFishPet preferences={petSelection} /> : (
-            <div data-site-pet="coal" className="hidden md:block">
-              <CyberCat />
-            </div>
-          )}
+          {petSelection.activePet === 'big-fish' ? <BigFishPet preferences={petSelection} /> : <LanqianPet />}
 
         </ThemeProvider>
       </body>
