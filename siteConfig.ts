@@ -3,7 +3,7 @@
 export const siteConfig = {
   // 1. 网站标题与博主信息
   title: "蓝前蓝前の 粉丝宝宝快乐家园",
-  faviconUrl: "https://bu.dusays.com/2026/03/24/69c1e38ac1846.jpg",
+  faviconUrl: "/avatar.webp",
   authorName: "蓝前蓝前",
   bio: "我是半恶魔半天使的搞怪女孩，每天玩游戏。希望大家可以多来了解了解我",
 
