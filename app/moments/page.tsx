@@ -33,6 +33,8 @@ export default function MomentsPage() {
             date: data.date || '1970-01-01',
             location: data.location || '',
             images: data.images || [],
+            author: data.author || '',
+            avatar: data.avatar || '',
             content: content.trim()
           });
         });
