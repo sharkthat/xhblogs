@@ -173,6 +173,9 @@ function CharacterCard({ character, index }: { character: CharacterProfile; inde
         >
           {character.expressions.map((item, i) => {
             const active = i === current;
+            // 首屏只加载当前表情与下一张（用于平滑过渡），其余表情切换时再按需加载
+            const isNext = i === (current + 1) % total;
+            if (!active && !isNext) return null;
             return (
               <img
                 key={item.id}

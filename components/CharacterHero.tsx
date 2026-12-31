@@ -1,3 +1,6 @@
+'use client';
+
+import { useEffect, useRef } from 'react';
 import { heroProfile } from '../data/characters';
 
 function PlayHintIcon() {
@@ -9,6 +12,18 @@ function PlayHintIcon() {
 }
 
 export default function CharacterHero() {
+  const videoRef = useRef<HTMLVideoElement>(null);
+
+  // 首屏内容渲染完成后再加载并播放循环视频，避免与首屏关键资源抢带宽
+  useEffect(() => {
+    const video = videoRef.current;
+    if (!video) return;
+    const timer = window.setTimeout(() => {
+      video.play().catch(() => {});
+    }, 900);
+    return () => window.clearTimeout(timer);
+  }, []);
+
   return (
     <section
       aria-label="人物档案"
@@ -20,12 +35,12 @@ export default function CharacterHero() {
       {/* 右侧循环视频（手机端全宽覆盖） */}
       <div className="absolute inset-0 md:left-[31%] lg:left-[33%] overflow-hidden">
         <video
+          ref={videoRef}
           className="h-full w-full object-cover object-center"
-          autoPlay
           muted
           loop
           playsInline
-          preload="metadata"
+          preload="none"
           poster={heroProfile.poster}
           aria-hidden="true"
           tabIndex={-1}
