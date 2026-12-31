@@ -2,6 +2,7 @@
 import { useState, useMemo } from 'react';
 import Link from 'next/link';
 import { motion, AnimatePresence } from 'framer-motion';
+import { Feather } from 'lucide-react';
 import { siteConfig } from '../../siteConfig';
 
 type Chatter = {
@@ -81,6 +82,18 @@ export default function ChatterBoard({ chatters }: { chatters: Chatter[] }) {
       </div>
 
       {/* 🌟 核心修改 1：瀑布流直接设定为 columns-2，减小间距 gap-3 */}
+      {filteredChatters.length === 0 ? (
+        <div className="flex-1 flex flex-col items-center justify-center py-12 md:py-24 min-h-[300px] md:min-h-[450px]">
+          <motion.div initial={{ opacity: 0, scale: 0.95 }} animate={{ opacity: 1, scale: 1 }} className="flex flex-col items-center text-center px-6 md:px-10 py-12 md:py-20 bg-white/40 dark:bg-slate-800/30 backdrop-blur-3xl rounded-[32px] md:rounded-[50px] border border-white/30 dark:border-white/10 shadow-[0_32px_64px_-16px_rgba(0,0,0,0.1)] max-w-lg w-full mx-auto">
+            <div className="w-16 h-16 md:w-24 md:h-24 bg-indigo-500/10 rounded-2xl md:rounded-3xl flex items-center justify-center mb-6 md:mb-8 relative">
+              <div className="absolute inset-0 bg-indigo-500/20 blur-2xl rounded-full animate-pulse"></div>
+              <Feather size={32} className="md:w-12 md:h-12 text-indigo-500 relative z-10" strokeWidth={1.5} />
+            </div>
+            <h2 className="text-xl md:text-3xl font-black text-slate-900 dark:text-white mb-2 md:mb-4 tracking-tight">{searchQuery || activeTag !== "全部" ? "没找到相关杂谈" : "杂谈还是一片空白"}</h2>
+            <p className="text-slate-500 dark:text-slate-400 font-medium text-sm md:text-lg leading-relaxed px-2 md:px-4">{searchQuery || activeTag !== "全部" ? "试着换个关键词或标签再找找看。" : "还没有写下任何随想呢。"}</p>
+          </motion.div>
+        </div>
+      ) : (
       <motion.div layout className="columns-2 lg:columns-3 gap-3 md:gap-6 space-y-3 md:space-y-6">
         <AnimatePresence mode='popLayout'>
           {filteredChatters.map((chatter) => (
@@ -152,6 +165,7 @@ export default function ChatterBoard({ chatters }: { chatters: Chatter[] }) {
           ))}
         </AnimatePresence>
       </motion.div>
+      )}
     </div>
   );
 }
