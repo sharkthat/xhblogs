@@ -29,6 +29,30 @@ export const albums: Album[] = [
       {
         "url": "/photowall/motto/05-neon.webp",
         "caption": "霓虹波普"
+      },
+      {
+        "url": "/photowall/motto/06-snow-sword.webp",
+        "caption": "初雪执剑"
+      },
+      {
+        "url": "/photowall/motto/07-plum-chibi.webp",
+        "caption": "梅花小像"
+      },
+      {
+        "url": "/photowall/motto/08-blue-sketch.webp",
+        "caption": "晴蓝线稿"
+      },
+      {
+        "url": "/photowall/motto/09-blue-lily.webp",
+        "caption": "蓝花与光"
+      },
+      {
+        "url": "/photowall/motto/10-rec-cam.webp",
+        "caption": "REC 视角"
+      },
+      {
+        "url": "/photowall/motto/11-devil-punk.webp",
+        "caption": "粉白恶魔"
       }
     ]
   },
